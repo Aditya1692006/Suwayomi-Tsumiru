@@ -77,13 +77,22 @@ class ReadingActivityController extends AsyncNotifier<ReadingActivityState> {
     };
   }
 
-  Future<void> _commit(ReadingActivityState next) async {
+  Future<void> _commit(
+    ReadingActivityState next, {
+    bool bestEffort = false,
+  }) async {
     state = AsyncData(next);
-    final metas = await _currentMetas();
-    await ref
-        .read(readingActivityRepositoryProvider)
-        .saveState(mangaId, next, metas);
-    ref.invalidate(mangaWithIdProvider(mangaId: mangaId));
+    try {
+      final metas = await _currentMetas();
+      await ref
+          .read(readingActivityRepositoryProvider)
+          .saveState(mangaId, next, metas);
+      if (ref.mounted && !bestEffort) {
+        ref.invalidate(mangaWithIdProvider(mangaId: mangaId));
+      }
+    } catch (_) {
+      if (!bestEffort) rethrow;
+    }
   }
 
   int _nextSessionId(ReadingActivityState cur) => cur.sessions.isEmpty
@@ -253,6 +262,7 @@ class ReadingActivityController extends AsyncNotifier<ReadingActivityState> {
           sessions: [...cur.sessions, created],
           updatedAtMs: now,
         ),
+        bestEffort: true,
       );
       return;
     }
@@ -285,6 +295,7 @@ class ReadingActivityController extends AsyncNotifier<ReadingActivityState> {
         sessions: updated,
         updatedAtMs: now,
       ),
+      bestEffort: true,
     );
   }
 

@@ -219,19 +219,24 @@ class ReaderWrapper extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     useEffect(() {
       Future.microtask(() async {
-        final chapters =
-            ref.read(mangaChapterListProvider(mangaId: manga.id)).value ??
-            const [];
-        var maxNum = chapter.chapterNumber;
-        for (final c in chapters) {
-          if (c.chapterNumber > maxNum) maxNum = c.chapterNumber;
+        try {
+          if (!context.mounted) return;
+          final chapters =
+              ref.read(mangaChapterListProvider(mangaId: manga.id)).value ??
+              const [];
+          var maxNum = chapter.chapterNumber;
+          for (final c in chapters) {
+            if (c.chapterNumber > maxNum) maxNum = c.chapterNumber;
+          }
+          await ref
+              .read(readingActivityProvider(manga.id).notifier)
+              .recordChapterRead(
+                chapterNumber: chapter.chapterNumber,
+                targetEndChapterNumber: maxNum,
+              );
+        } catch (_) {
+          // Best-effort tracking; never crash reader or widget tests.
         }
-        await ref
-            .read(readingActivityProvider(manga.id).notifier)
-            .recordChapterRead(
-              chapterNumber: chapter.chapterNumber,
-              targetEndChapterNumber: maxNum,
-            );
       });
       return null;
     }, [chapter.id]);
