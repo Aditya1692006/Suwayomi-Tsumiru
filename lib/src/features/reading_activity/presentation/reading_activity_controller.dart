@@ -50,10 +50,12 @@ final readingActivityUpdatePromptEnabledProvider =
       ReadingActivityUpdatePromptEnabledNotifier.new,
     );
 
-class ReadingActivityController
-    extends FamilyAsyncNotifier<ReadingActivityState, int> {
+class ReadingActivityController extends AsyncNotifier<ReadingActivityState> {
+  ReadingActivityController(this.mangaId);
+  final int mangaId;
+
   @override
-  Future<ReadingActivityState> build(int mangaId) async {
+  Future<ReadingActivityState> build() async {
     final manga = await ref.watch(mangaWithIdProvider(mangaId: mangaId).future);
     final metas = {
       for (final m in manga?.meta ?? const []) m.key: m.value,
@@ -69,7 +71,7 @@ class ReadingActivityController
   }
 
   Future<Map<String, String>> _currentMetas() async {
-    final manga = ref.read(mangaWithIdProvider(mangaId: arg)).value;
+    final manga = ref.read(mangaWithIdProvider(mangaId: mangaId)).value;
     return {for (final m in manga?.meta ?? const []) m.key: m.value};
   }
 
@@ -78,8 +80,8 @@ class ReadingActivityController
     final metas = await _currentMetas();
     await ref
         .read(readingActivityRepositoryProvider)
-        .saveState(arg, next, metas);
-    ref.invalidate(mangaWithIdProvider(mangaId: arg));
+        .saveState(mangaId, next, metas);
+    ref.invalidate(mangaWithIdProvider(mangaId: mangaId));
   }
 
   int _nextSessionId(ReadingActivityState cur) => cur.sessions.isEmpty
@@ -198,7 +200,7 @@ class ReadingActivityController
     if (alsoRemoveFromHistory) {
       await ref
           .read(readingActivityRepositoryProvider)
-          .hideSeriesFromHistory(arg, clearedAtMs: now);
+          .hideSeriesFromHistory(mangaId, clearedAtMs: now);
     }
   }
 
@@ -215,7 +217,7 @@ class ReadingActivityController
     if (alsoRemoveFromHistory) {
       await ref
           .read(readingActivityRepositoryProvider)
-          .hideSeriesFromHistory(arg, clearedAtMs: now);
+          .hideSeriesFromHistory(mangaId, clearedAtMs: now);
     }
   }
 
