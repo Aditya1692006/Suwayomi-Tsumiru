@@ -1,0 +1,64 @@
+name: Release Windows (Fork)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-windows-fork-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - name: Enable Windows desktop support
+        run: flutter config --enable-windows-desktop
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Generate localization
+        run: flutter gen-l10n
+
+      - name: Run build_runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package Windows bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\dist" | Out-Null
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "$env:GITHUB_WORKSPACE\dist\tsumiru-windows-x64.zip" -Force
+
+      - name: Publish or update windows-latest release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view windows-latest >/dev/null 2>&1; then
+            gh release upload windows-latest "$GITHUB_WORKSPACE/dist/tsumiru-windows-x64.zip" --clobber
+          else
+            gh release create windows-latest "$GITHUB_WORKSPACE/dist/tsumiru-windows-x64.zip" \
+              --title "Suwayomi-Tsumiru Windows (Latest)" \
+              --notes "Auto-built portable Tsumiru Windows x64 bundle (tsumiru.exe) from main." \
+              --target "${{ github.sha }}"
+          fi
