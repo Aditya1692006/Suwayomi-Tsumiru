@@ -12,6 +12,7 @@ import '../../../../../utils/theme/brand.dart';
 import '../../../../../widgets/desktop/desktop_page_frame.dart';
 import '../../../../../widgets/manga_cover/grid/manga_cover_grid_tile.dart';
 import '../../../../browse_center/domain/source/source_model.dart';
+import '../../../../reading_activity/presentation/reading_activity_dialog.dart';
 import '../../../../settings/presentation/appearance/widgets/show_series_rating/show_series_rating_tile.dart';
 import '../../../domain/manga/manga_model.dart';
 import '../controller/manga_details_controller.dart';
@@ -134,6 +135,8 @@ class SeriesHeader extends ConsumerWidget {
                 const SizedBox(width: 10),
               ],
               Flexible(flex: libraryWidth.ceil(), child: libraryPill()),
+              const SizedBox(width: 8),
+              ReadingActivityButton(mangaId: manga.id),
             ],
           );
           return Column(

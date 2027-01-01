@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tsumiru — Reading Activity Feature &amp; UI Demo</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --surface: #171a23;
+      --surface-2: #1f2430;
+      --surface-3: #272d3d;
+      --border: #2e3548;
+      --text: #eef1f7;
+      --muted: #98a2b3;
+      --accent: #6c8cff;
+      --accent-soft: rgba(108, 140, 255, 0.16);
+      --green: #3ddc97;
+      --green-soft: rgba(61, 220, 151, 0.15);
+      --amber: #f7b955;
+      --amber-soft: rgba(247, 185, 85, 0.15);
+      --rose: #ff6b81;
+      --rose-soft: rgba(255, 107, 129, 0.15);
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .container { max-width: 1100px; margin: 0 auto; display: grid; gap: 20px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 14px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .topbar h1 { font-size: 16px; margin: 0; font-weight: 600; }
+    .topbar .sub { font-size: 12px; color: var(--muted); }
+    .sim-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+      border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); padding: 7px 12px;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    button:hover { background: var(--surface-3); border-color: #424c66; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+    button.primary:hover { background: #819dff; }
+    button.danger { background: var(--rose-soft); border-color: rgba(255,107,129,0.35); color: var(--rose); }
+    button.warn { background: var(--amber-soft); border-color: rgba(247,185,85,0.35); color: var(--amber); }
+
+    /* Manga Entry Header Card */
+    .manga-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 20px; display: grid; grid-template-columns: 140px 1fr; gap: 20px;
+    }
+    @media (max-width: 680px) { .manga-card { grid-template-columns: 1fr; } }
+    .cover {
+      width: 140px; height: 200px; border-radius: 10px;
+      background: linear-gradient(145deg, #2b3558, #1a1f33);
+      border: 1px solid var(--border); display: flex; flex-direction: column;
+      justify-content: flex-end; padding: 12px; font-size: 12px; color: var(--muted);
+    }
+    .cover strong { color: var(--text); font-size: 14px; }
+    .manga-meta { display: flex; flex-direction: column; gap: 10px; }
+    .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .title-row h2 { margin: 0; font-size: 22px; }
+    .author { font-size: 13px; color: var(--muted); }
+    .actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+
+    /* Heartbeat Icon Button */
+    .heartbeat-btn {
+      position: relative; display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .heartbeat-btn.has-update {
+      border-color: rgba(247, 185, 85, 0.55);
+      background: rgba(247, 185, 85, 0.08);
+    }
+    .heartbeat-svg { width: 20px; height: 20px; stroke: var(--rose); fill: none; stroke-width: 2; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      background: var(--amber); color: #1a1204;
+    }
+
+    /* Two-column layout for Activity Modal + New Chapters Prompt */
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: var(--surface-2);
+    }
+    .panel-head h3 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .panel-body { padding: 18px; display: grid; gap: 14px; }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    @media (max-width: 600px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+    .stat {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+    }
+    .stat .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat .val { font-size: 16px; font-weight: 600; margin-top: 2px; }
+
+    .session-list { display: grid; gap: 10px; }
+    .session-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; display: grid; gap: 8px;
+    }
+    .session-card.active {
+      border-color: rgba(108, 140, 255, 0.75);
+      background: linear-gradient(135deg, rgba(108, 140, 255, 0.12), var(--surface-2));
+      box-shadow: 0 0 0 1px rgba(108, 140, 255, 0.2);
+    }
+    .live-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent); margin-right: 6px;
+      box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.25);
+    }
+    .ch-range {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 6px 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .ch-range .dt { font-size: 12px; font-weight: 400; color: var(--muted); }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6, 8, 12, 0.72);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-dialog {
+      width: 100%; max-width: 440px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 14px; padding: 20px; display: grid; gap: 12px;
+    }
+    .history-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px;
+    }
+    .session-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    }
+    .pill.completed { background: var(--green-soft); color: var(--green); }
+    .pill.active { background: var(--accent-soft); color: var(--accent); }
+    .pill.closed { background: var(--amber-soft); color: var(--amber); }
+    .pill.reread { background: var(--rose-soft); color: var(--rose); }
+    .session-meta { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 14px; }
+    .session-meta strong { color: var(--text); font-weight: 500; }
+    .session-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+
+    .prompt-box {
+      background: var(--surface-2); border: 1px solid rgba(247, 185, 85, 0.45);
+      border-radius: 10px; padding: 16px; display: grid; gap: 12px;
+    }
+    .option-btn {
+      text-align: left; padding: 12px; display: grid; gap: 3px;
+      border: 1px solid var(--border); background: var(--surface);
+    }
+    .option-btn:hover { border-color: var(--accent); background: var(--surface-3); }
+    .option-btn .opt-title { font-weight: 600; font-size: 13px; color: var(--text); }
+    .option-btn .opt-desc { font-size: 12px; color: var(--muted); }
+
+    .log-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px; background: #0b0d12; border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 12px; color: #c7d0e0; max-height: 150px; overflow-y: auto;
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <div>
+        <h1>Tsumiru — Reading Activity UI Demo</h1>
+        <div class="sub">Interactive prototype of sessions, inactivity auto-close, new-chapter prompt (27 → 34), recap, reread count, and resume</div>
+      </div>
+      <div class="sim-controls">
+        <button onclick="resetDemo()">Reset Demo</button>
+        <button class="warn" onclick="simulateNewChapters()">Simulate Update (27 → 34)</button>
+        <button class="primary" onclick="simulateFinishActive()">Simulate Finish Ch. 34</button>
+      </div>
+    </div>
+
+    <!-- Manga Details Header -->
+    <div class="manga-card">
+      <div class="cover">
+        <strong>Sample Series</strong>
+        <span>Total Chapters: <span id="totalChLabel">27</span></span>
+      </div>
+      <div class="manga-meta">
+        <div class="title-row">
+          <div>
+            <h2>Chronicles of the Astral Library</h2>
+            <div class="author">Author: A. Author · Status: Ongoing · Server History: Preserved</div>
+          </div>
+        </div>
+        <div class="muted" id="headerHint">
+          Session #1 closed after 7 days of inactivity (Dec 1 – Dec 3, Ch. 1 → 27).
+        </div>
+        <div class="actions-row">
+          <button class="primary" onclick="openActivityFocus()">Resume / Read</button>
+          <button>In Library</button>
+          <button id="heartbeatBtn" class="heartbeat-btn" onclick="openActivityFocus()" title="Reading Activity">
+            <svg class="heartbeat-svg" viewBox="0 0 24 24">
+              <path d="M3 12h4l2.5-6 4 12 2.5-6H21" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Reading Activity</span>
+            <span id="updateBadge" class="badge" style="display:none;">+7 New</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reading Activity Modal + New Chapters Prompt -->
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h3>
+            <svg class="heartbeat-svg" viewBox="0 0 24 24" style="width:18px;height:18px;">
+              <path d="M3 12h4l2.5-6 4 12 2.5-6H21" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Reading Activity
+          </h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="muted">Auto-close:</span>
+            <select id="timeoutSelect" style="background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font-size:12px;">
+              <option value="5">5 days</option>
+              <option value="7" selected>7 days</option>
+              <option value="10">10 days</option>
+            </select>
+            <button onclick="startManualSession()">+ New Session</button>
+            <button class="danger" onclick="openClearAllModal()">Clear All</button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <div class="stats-grid">
+            <div class="stat"><div class="label">Sessions</div><div class="val" id="statSessions">1</div></div>
+            <div class="stat"><div class="label">Rereads</div><div class="val" id="statRereads">0</div></div>
+            <div class="stat"><div class="label">First Read</div><div class="val" id="statFirst">Dec 1</div></div>
+            <div class="stat"><div class="label">Furthest Ch.</div><div class="val" id="statFurthest">Ch. 27</div></div>
+          </div>
+
+          <div class="session-list" id="sessionList"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>New Chapters &amp; Action Log</h3>
+          <span class="muted" id="promptStatus">No pending update</span>
+        </div>
+        <div class="panel-body">
+          <div id="newChapterPrompt" class="prompt-box" style="display:none;">
+            <div>
+              <strong style="color:var(--amber);">New chapters since your last session!</strong>
+              <div class="muted" style="margin-top:4px;">
+                Your last session ended at <strong>Ch. 27</strong> (Dec 3). This series now has <strong>Ch. 34</strong> (+7 new chapters).
+              </div>
+            </div>
+            <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;display:grid;gap:6px;">
+              <div class="muted" style="font-size:11px;text-transform:uppercase;letter-spacing:0.04em;">Optional Prompt Preference</div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
+                <input type="radio" name="promptPref" value="keep" checked onchange="setPromptPref(false)" />
+                <span>Keep showing this prompt when new chapters arrive</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;">
+                <input type="radio" name="promptPref" value="disable" onchange="setPromptPref(true)" />
+                <span>Don't show this for any entry next time <span class="muted">(can re-enable in Settings)</span></span>
+              </label>
+            </div>
+            <button class="option-btn" onclick="resumeLastSessionForUpdate()">
+              <span class="opt-title">Resume Last Session (Extend to Ch. 34)</span>
+              <span class="opt-desc">Continues your existing session without creating a new one — ideal if you just took a break.</span>
+            </button>
+            <button class="option-btn" onclick="chooseReadNew()">
+              <span class="opt-title">Start New Session: Read New Chapters (Recap from Ch. 27)</span>
+              <span class="opt-desc">Opens Ch. 27 at page 0 for a quick recap, then continues Ch. 28 → 34 in a brand-new session.</span>
+            </button>
+            <button class="option-btn" onclick="chooseRereadWhole()">
+              <span class="opt-title">Reread Whole Series (Ch. 1 → 34)</span>
+              <span class="opt-desc">Marks Session #1 completed, resets chapter read marks to unread so Ch. 1 → 34 read cleanly, and keeps reread count at 0 until Ch. 34 finishes.</span>
+            </button>
+            <button class="option-btn" onclick="chooseCancelPrompt()">
+              <span class="opt-title">Cancel</span>
+              <span class="opt-desc">Dismiss this prompt without starting a new session.</span>
+            </button>
+          </div>
+
+          <div id="noPromptPlaceholder" class="muted">
+            Click <strong>"Simulate Update (27 → 34)"</strong> in the top bar to preview the new-chapter decision prompt, or test <strong>Resume Session</strong> / <strong>Delete Session</strong> on the left.
+          </div>
+
+          <div>
+            <div class="muted" style="margin-bottom:6px;">History Tab Preview (Right-Click / Row Menu)</div>
+            <div id="historyRowPreview" class="history-row">
+              <div>
+                <strong style="font-size:13px;">Chronicles of the Astral Library</strong>
+                <div class="muted">Ch. 27 · Read Dec 3</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="danger" onclick="openHistoryDeleteModal()">Delete</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="muted" style="margin-bottom:6px;">Event Log (State Machine Trace)</div>
+            <div class="log-box" id="eventLog"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clear All Reading Activity Modal -->
+  <div id="clearAllModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <h3 style="margin:0;font-size:16px;">Clear All Reading Activity?</h3>
+      <div class="muted" style="font-size:13px;line-height:1.5;">
+        This will permanently delete <strong>all sessions</strong> and reset the <strong>reread count</strong> to 0 for this manga.
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="clearAllAlsoHistory" style="margin-top:3px;" />
+        <span>
+          <strong>Also remove this series from the History tab</strong><br/>
+          <span class="muted" style="font-size:12px;">Leave unchecked to keep the series' entry in the History tab.</span>
+        </span>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px;">
+        <button onclick="closeClearAllModal()">Cancel</button>
+        <button class="danger" onclick="confirmClearAll()">Clear All Activity</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Session Delete Confirmation Modal -->
+  <div id="sessionDeleteModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <h3 style="margin:0;font-size:16px;" id="sessionDelTitle">Delete Session?</h3>
+      <div class="muted" style="font-size:13px;line-height:1.5;" id="sessionDelDesc"></div>
+      <label id="sessionDelHistoryWrap" style="display:none;align-items:flex-start;gap:8px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="sessionDelAlsoHistory" style="margin-top:3px;" />
+        <span>
+          <strong>Also remove this series from the History tab</strong><br/>
+          <span class="muted" style="font-size:12px;">Because this is the latest session, you can choose whether to clear the series' History entry too.</span>
+        </span>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px;">
+        <button onclick="closeSessionDeleteModal()">Cancel</button>
+        <button class="danger" onclick="confirmSessionDelete()">Delete Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Delete Confirmation Modal -->
+  <div id="historyDeleteModal" class="modal-backdrop">
+    <div class="modal-dialog">
+      <h3 style="margin:0;font-size:16px;">Remove from History?</h3>
+      <div class="muted" style="font-size:13px;line-height:1.5;">
+        This entry will be removed from the <strong>History</strong> tab.
+        Your <strong>Reading Activity</strong> sessions will be preserved.
+      </div>
+      <div class="muted" style="font-size:12px;">
+        Want to remove individual sessions or clear all Reading Activity instead? Open the manga's <strong>Reading Activity</strong> window.
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:4px;">
+        <button onclick="closeHistoryDeleteModal()">Cancel</button>
+        <button onclick="closeHistoryDeleteModal(); openActivityFocus();">Go to Reading Activity</button>
+        <button class="danger" onclick="confirmHistoryDelete()">Delete from History</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state;
+
+    function resetDemo() {
+      state = {
+        totalChapters: 27,
+        highestReadChapter: 27,
+        rereadCount: 0,
+        hasNewUpdate: false,
+        sessions: [
+          {
+            id: 1,
+            type: 'initial',
+            status: 'closed', // active | closed | completed | abandoned
+            autoClosed: true,
+            startDate: 'Dec 1',
+            endDate: 'Dec 3',
+            startChapter: 1,
+            endChapter: 27,
+            targetChapter: 27,
+            note: 'Auto-closed after 7 days of inactivity'
+          }
+        ],
+        logs: ['[Init] Loaded Session #1 (Dec 1 – Dec 3, Ch. 1 → 27, auto-closed).']
+      };
+      render();
+    }
+
+    function log(msg) {
+      state.logs.unshift(msg);
+      render();
+    }
+
+    let disableUpdatePromptGlobally = false;
+
+    function setPromptPref(disable) {
+      disableUpdatePromptGlobally = disable;
+      log(disable
+        ? '[Preference] Disabled new-chapter Reading Activity prompt globally (re-enable in Settings).'
+        : '[Preference] Kept new-chapter Reading Activity prompt enabled.');
+    }
+
+    function simulateNewChapters() {
+      state.totalChapters = 34;
+      if (disableUpdatePromptGlobally) {
+        state.hasNewUpdate = false;
+        log('[Update] Server synced 27 → 34 (+7 new). Prompt suppressed by global preference.');
+        return;
+      }
+      state.hasNewUpdate = true;
+      log('[Update] Server synced: highestChapterNumber 27 → 34 (+7 new). Prompt triggered.');
+    }
+
+    function chooseCancelPrompt() {
+      state.hasNewUpdate = false;
+      log('[Prompt] User selected Cancel. No reader opened; no session started.');
+    }
+
+    function chooseReadNew() {
+      state.hasNewUpdate = false;
+      const prev = state.sessions[state.sessions.length - 1];
+      if (prev && prev.status === 'closed') prev.status = 'completed';
+      const nextId = state.sessions.length + 1;
+      state.sessions.push({
+        id: nextId,
+        type: 'continuation',
+        status: 'active',
+        autoClosed: false,
+        startDate: 'Dec 31',
+        endDate: 'Active',
+        startChapter: 27,
+        endChapter: 27,
+        targetChapter: state.totalChapters,
+        note: 'Recap from Ch. 27 (opened at page 0) → Ch. ' + state.totalChapters
+      });
+      log('[Session #' + nextId + '] Started Read New Chapters & opened Reader at Ch. 27 (page 0 recap).');
+    }
+
+    function chooseRereadWhole() {
+      state.hasNewUpdate = false;
+      const prev = state.sessions[state.sessions.length - 1];
+      if (prev && prev.status === 'closed') prev.status = 'completed';
+      const nextId = state.sessions.length + 1;
+      state.sessions.push({
+        id: nextId,
+        type: 'reread',
+        status: 'active',
+        autoClosed: false,
+        startDate: 'Dec 31',
+        endDate: 'Active',
+        startChapter: 1,
+        endChapter: 1,
+        targetChapter: state.totalChapters,
+        note: 'Reread in progress (rereadCount stays ' + state.rereadCount + ' until Ch. ' + state.totalChapters + ' finishes)'
+      });
+      log('[Session #' + nextId + '] Started Reread Whole Series & opened Reader at first chapter (Ch. 0 / Ch. 1). rereadCount=' + state.rereadCount + '.');
+    }
+
+    function resumeLastSessionForUpdate() {
+      const last = state.sessions[state.sessions.length - 1];
+      if (last) {
+        resumeSession(last.id);
+        log('[Reader] Opened Reader at Ch. ' + (last.endChapter + 1) + ' (resuming Session #' + last.id + ').');
+      } else {
+        chooseReadNew();
+      }
+    }
+
+    function resumeSession(id) {
+      const s = state.sessions.find(x => x.id === id);
+      if (!s) return;
+      state.sessions.forEach(x => {
+        if (x.id !== id && x.status === 'active') {
+          x.status = 'closed';
+          x.endDate = 'Paused';
+          x.note = 'Paused when Session #' + id + ' was resumed';
+        }
+      });
+      s.status = 'active';
+      s.autoClosed = false;
+      s.endDate = 'Active (Resumed)';
+      s.targetChapter = Math.max(s.targetChapter, state.totalChapters);
+      s.note = 'Resumed — new reads extend this session through Ch. ' + s.targetChapter;
+      state.hasNewUpdate = false;
+      log('[Session #' + id + '] Resumed in-place (no duplicate session). Target extended to Ch. ' + s.targetChapter + '.');
+    }
+
+    let pendingDeleteSessionId = null;
+
+    function deleteSession(id) {
+      const idx = state.sessions.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      pendingDeleteSessionId = id;
+      const s = state.sessions[idx];
+      const isLatest = idx === state.sessions.length - 1;
+
+      document.getElementById('sessionDelTitle').textContent = `Delete Session #${s.id}?`;
+      const desc = document.getElementById('sessionDelDesc');
+      const wrap = document.getElementById('sessionDelHistoryWrap');
+      const cb = document.getElementById('sessionDelAlsoHistory');
+      cb.checked = false;
+
+      if (isLatest) {
+        desc.innerHTML = `You are deleting the <strong>latest</strong> session (<strong>Ch. ${s.startChapter} (${s.startDate}) → ${s.status === 'active' ? 'Active' : 'Ch. ' + s.endChapter + ' (' + s.endDate + ')'}</strong>).` +
+          (s.status === 'active' ? ' <span style="color:var(--amber);">This session is currently active.</span>' : '');
+        wrap.style.display = 'flex';
+      } else {
+        desc.innerHTML = `You are deleting an <strong>older</strong> session (<strong>Ch. ${s.startChapter} (${s.startDate}) → Ch. ${s.endChapter} (${s.endDate})</strong>). Your newer session and History tab entry will not be affected.`;
+        wrap.style.display = 'none';
+      }
+      document.getElementById('sessionDeleteModal').classList.add('open');
+    }
+
+    function closeSessionDeleteModal() {
+      pendingDeleteSessionId = null;
+      document.getElementById('sessionDeleteModal').classList.remove('open');
+    }
+
+    function confirmSessionDelete() {
+      if (pendingDeleteSessionId == null) return;
+      const id = pendingDeleteSessionId;
+      const alsoHistory = document.getElementById('sessionDelAlsoHistory').checked;
+      state.sessions = state.sessions.filter(x => x.id !== id);
+      closeSessionDeleteModal();
+      if (alsoHistory) {
+        const row = document.getElementById('historyRowPreview');
+        if (row) row.innerHTML = '<span class="muted">Entry removed from History tab along with Session #' + id + '.</span>';
+        log('[Delete] Removed Session #' + id + ' AND removed series from History tab.');
+      } else {
+        log('[Delete] Removed Session #' + id + ' from Reading Activity (History tab preserved).');
+      }
+    }
+
+    function startManualSession() {
+      const nextId = state.sessions.length ? Math.max(...state.sessions.map(s => s.id)) + 1 : 1;
+      state.sessions.push({
+        id: nextId,
+        type: 'reread',
+        status: 'active',
+        autoClosed: false,
+        startDate: 'Dec 31',
+        endDate: 'Active',
+        startChapter: 1,
+        endChapter: 1,
+        targetChapter: state.totalChapters,
+        note: 'Manually started reread session'
+      });
+      log('[Session #' + nextId + '] Manually started new session.');
+    }
+
+    function completeSession(id) {
+      const s = state.sessions.find(x => x.id === id);
+      if (!s || s.status !== 'active') return;
+      s.status = 'completed';
+      s.autoClosed = false;
+      s.endDate = 'Dec 31';
+      if (s.type === 'reread' && s.endChapter >= s.targetChapter) {
+        state.rereadCount += 1;
+        s.note = 'Manually completed reread! Reread count → ' + state.rereadCount + '.';
+      } else {
+        s.note = 'Manually completed by user at Ch. ' + s.endChapter + '.';
+      }
+      log('[Complete] User manually completed Session #' + id + ' at Ch. ' + s.endChapter + '.');
+    }
+
+    function simulateFinishActive() {
+      const active = [...state.sessions].reverse().find(s => s.status === 'active');
+      if (!active) {
+        log('[Info] No active session. Click "Simulate Update" or "+ New Session" first.');
+        return;
+      }
+      active.status = 'completed';
+      active.endDate = 'Jan 2';
+      active.endChapter = state.totalChapters;
+      state.highestReadChapter = Math.max(state.highestReadChapter, state.totalChapters);
+      if (active.type === 'reread') {
+        state.rereadCount += 1;
+        active.note = 'Reread completed! Reread count incremented to ' + state.rereadCount + '.';
+        log('[Complete] Session #' + active.id + ' finished Ch. ' + state.totalChapters + '. rereadCount → ' + state.rereadCount + '.');
+      } else {
+        active.note = 'Completed all new chapters through Ch. ' + state.totalChapters + '.';
+        log('[Complete] Session #' + active.id + ' finished Ch. ' + state.totalChapters + '.');
+      }
+    }
+
+    function openActivityFocus() {
+      document.getElementById('sessionList').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function openClearAllModal() {
+      document.getElementById('clearAllAlsoHistory').checked = false;
+      document.getElementById('clearAllModal').classList.add('open');
+    }
+
+    function closeClearAllModal() {
+      document.getElementById('clearAllModal').classList.remove('open');
+    }
+
+    function confirmClearAll() {
+      const alsoHistory = document.getElementById('clearAllAlsoHistory').checked;
+      state.sessions = [];
+      state.rereadCount = 0;
+      state.highestReadChapter = 0;
+      state.hasNewUpdate = false;
+      closeClearAllModal();
+      if (alsoHistory) {
+        const row = document.getElementById('historyRowPreview');
+        if (row) row.innerHTML = '<span class="muted">Entry removed from History tab along with all Reading Activity.</span>';
+        log('[Clear All] Cleared all Reading Activity and removed series from History tab.');
+      } else {
+        log('[Clear All] Cleared all Reading Activity (History tab preserved).');
+      }
+    }
+
+    function openHistoryDeleteModal() {
+      document.getElementById('historyDeleteModal').classList.add('open');
+    }
+
+    function closeHistoryDeleteModal() {
+      document.getElementById('historyDeleteModal').classList.remove('open');
+    }
+
+    function confirmHistoryDelete() {
+      closeHistoryDeleteModal();
+      const row = document.getElementById('historyRowPreview');
+      if (row) row.innerHTML = '<span class="muted">Entry removed from History tab (Reading Activity sessions preserved).</span>';
+      log('[History] Deleted entry from History tab. Reading Activity sessions preserved.');
+    }
+
+    function render() {
+      document.getElementById('totalChLabel').textContent = state.totalChapters;
+      document.getElementById('statSessions').textContent = state.sessions.length;
+      document.getElementById('statRereads').textContent = state.rereadCount;
+      document.getElementById('statFirst').textContent = state.sessions[0]?.startDate || '—';
+      document.getElementById('statFurthest').textContent = 'Ch. ' + state.highestReadChapter;
+
+      const badge = document.getElementById('updateBadge');
+      const hb = document.getElementById('heartbeatBtn');
+      const prompt = document.getElementById('newChapterPrompt');
+      const placeholder = document.getElementById('noPromptPlaceholder');
+      const pStatus = document.getElementById('promptStatus');
+
+      if (state.hasNewUpdate) {
+        badge.style.display = 'inline-block';
+        hb.classList.add('has-update');
+        prompt.style.display = 'grid';
+        placeholder.style.display = 'none';
+        pStatus.textContent = 'Update detected (27 → 34)';
+      } else {
+        badge.style.display = 'none';
+        hb.classList.remove('has-update');
+        prompt.style.display = 'none';
+        placeholder.style.display = 'block';
+        pStatus.textContent = 'No pending update';
+      }
+
+      const list = document.getElementById('sessionList');
+      list.innerHTML = '';
+      if (state.sessions.length === 0) {
+        list.innerHTML = '<div class="muted">No reading sessions recorded. Click "+ New Session" to start one.</div>';
+      } else {
+        state.sessions.forEach((s) => {
+          const card = document.createElement('div');
+          card.className = 'session-card' + (s.status === 'active' ? ' active' : '');
+          const isActive = s.status === 'active';
+          const endDisplay = isActive ? 'Reading… <span class="dt">(Active now)</span>' : `Ch. ${s.endChapter} <span class="dt">(${s.endDate})</span>`;
+          card.innerHTML = `
+            <div class="session-top">
+              <div>
+                ${isActive ? '<span class="live-dot"></span>' : ''}
+                <strong>Session #${s.id}</strong>
+                <span class="pill ${s.status}" style="margin-left:6px;">${s.status.toUpperCase()}</span>
+                ${s.type === 'reread' ? '<span class="pill reread" style="margin-left:4px;">REREAD</span>' : ''}
+              </div>
+              <span class="muted">${isActive ? 'Started ' + s.startDate : s.startDate + ' → ' + s.endDate}</span>
+            </div>
+            <div class="ch-range">
+              <span>Ch. ${s.startChapter} <span class="dt">(${s.startDate})</span></span>
+              <span>→</span>
+              <span>${endDisplay}</span>
+            </div>
+            <div class="session-meta">
+              <span>Target: <strong>Ch. ${s.targetChapter}</strong></span>
+            </div>
+            <div class="muted">${s.note}</div>
+            <div class="session-actions">
+              ${isActive
+                ? `<button class="primary" onclick="completeSession(${s.id})">Complete Session</button>`
+                : `<button class="primary" onclick="resumeSession(${s.id})">Resume Session</button>`}
+              <button class="danger" onclick="deleteSession(${s.id})">Delete Session</button>
+            </div>
+          `;
+          list.appendChild(card);
+        });
+      }
+
+      document.getElementById('eventLog').innerHTML = state.logs
+        .map(l => `<div>${l}</div>`)
+        .join('');
+    }
+
+    resetDemo();
+  </script>
+</body>
+</html>

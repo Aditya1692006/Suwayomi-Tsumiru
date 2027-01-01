@@ -22,6 +22,7 @@ import '../../../manga_book/widgets/chapter_actions/chapter_bulk_actions.dart';
 import '../../../offline/data/offline_download_providers.dart';
 import '../../../offline/data/offline_repository.dart';
 import '../../../offline/data/offline_types.dart';
+import '../../../reading_activity/data/reading_activity_repository.dart';
 import '../../domain/history_item.dart';
 import '../history_controller.dart';
 
@@ -68,6 +69,50 @@ Future<void> _markHistoryPreviousAsRead(
 
 Future<void> refreshHistory(WidgetRef ref) =>
     ref.read(readingHistoryProvider.notifier).refresh();
+
+Future<void> showHistoryDeleteConfirmDialog({
+  required BuildContext context,
+  required WidgetRef ref,
+  required HistoryItemDto item,
+}) async {
+  final confirmed = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Remove from History?'),
+      content: const Text(
+        'This entry will be removed from the History tab. '
+        'Your Reading Activity sessions will be preserved.\n\n'
+        'To remove individual sessions or clear all Reading Activity, '
+        'open the manga\'s Reading Activity window.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+          child: Text(context.l10n.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, 'activity'),
+          child: const Text('Go to Reading Activity'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, 'delete'),
+          child: Text(context.l10n.delete),
+        ),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (confirmed == 'activity') {
+    await MangaRoute(mangaId: item.mangaId).push(context);
+    return;
+  }
+  if (confirmed == 'delete') {
+    await ref
+        .read(readingActivityRepositoryProvider)
+        .hideSeriesFromHistory(item.mangaId);
+    await refreshHistory(ref);
+  }
+}
 
 Future<void> showHistoryChapterMenu({
   required BuildContext context,
@@ -258,6 +303,27 @@ Future<void> showHistoryActionsSheet({
                 );
               },
             ),
+          const Divider(height: 1),
+          ListTile(
+            leading: Icon(
+              FluentIcons.delete_24_regular,
+              color: context.theme.colorScheme.error,
+            ),
+            title: Text(
+              context.l10n.delete,
+              style: TextStyle(color: context.theme.colorScheme.error),
+            ),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              await afterSheet(
+                () => showHistoryDeleteConfirmDialog(
+                  context: context,
+                  ref: ref,
+                  item: item,
+                ),
+              );
+            },
+          ),
         ],
       ),
     ),

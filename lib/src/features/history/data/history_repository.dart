@@ -10,14 +10,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../global_providers/global_providers.dart';
 import '../../../graphql/__generated__/schema.graphql.dart';
 import '../../../utils/extensions/custom_extensions.dart';
+import '../../reading_activity/data/reading_activity_repository.dart';
 import '../domain/history_item.dart';
 import 'graphql/__generated__/query.graphql.dart';
 
 part 'history_repository.g.dart';
 
 class HistoryRepository {
-  const HistoryRepository(this.client);
+  const HistoryRepository(this.client, {this.readHiddenHistory});
   final GraphQLClient client;
+  final Map<int, int> Function()? readHiddenHistory;
 
   /// Newest read chapter per manga from one bounded window; live per-manga dedup cannot paginate safely.
   Future<List<HistoryItemDto>> getReadingHistory({
@@ -96,9 +98,15 @@ class HistoryRepository {
         )
         .getData((data) => data.chapters);
 
+    final hidden = readHiddenHistory?.call() ?? const <int, int>{};
     final latest = <int, HistoryItemDto>{};
     for (final chapter in chapters?.nodes ?? const <HistoryItemDto>[]) {
       if (!chapter.user.isRead && chapter.user.lastPageRead <= 0) continue;
+      final clearedAt = hidden[chapter.mangaId];
+      if (clearedAt != null) {
+        final readAtMs = int.tryParse(chapter.user.lastReadAt) ?? 0;
+        if (readAtMs <= clearedAt) continue;
+      }
       // Newest first, so the first chapter of a series wins. Chapters marked
       // together share a date: the furthest one is kept.
       final kept = latest.putIfAbsent(chapter.mangaId, () => chapter);
@@ -148,5 +156,8 @@ class HistoryRepository {
 }
 
 @riverpod
-HistoryRepository historyRepository(Ref ref) =>
-    HistoryRepository(ref.watch(graphQlClientProvider));
+HistoryRepository historyRepository(Ref ref) => HistoryRepository(
+  ref.watch(graphQlClientProvider),
+  readHiddenHistory: () =>
+      ref.read(readingActivityRepositoryProvider).getHiddenHistoryMap(),
+);

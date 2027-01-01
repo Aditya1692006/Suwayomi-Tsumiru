@@ -22,6 +22,7 @@ import '../../../../../utils/extensions/custom_extensions.dart';
 import '../../../../../utils/motion/reduce_motion.dart';
 import '../../../../../widgets/popup_widgets/radio_list_popup.dart';
 import '../../../../../widgets/side_inset_safe_area.dart';
+import '../../../../reading_activity/presentation/reading_activity_controller.dart';
 import '../../../../settings/presentation/reader/widgets/reader_force_horizontal_seekbar_tile/reader_force_horizontal_seekbar_tile.dart';
 import '../../../../settings/presentation/reader/widgets/reader_general_prefs/reader_general_prefs.dart';
 import '../../../../settings/presentation/reader/widgets/reader_ignore_safe_area_tile/reader_ignore_safe_area_tile.dart';
@@ -216,6 +217,30 @@ class ReaderWrapper extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    useEffect(() {
+      Future.microtask(() async {
+        try {
+          if (!context.mounted) return;
+          final chapters =
+              ref.read(mangaChapterListProvider(mangaId: manga.id)).value ??
+              const [];
+          var maxNum = chapter.chapterNumber;
+          for (final c in chapters) {
+            if (c.chapterNumber > maxNum) maxNum = c.chapterNumber;
+          }
+          await ref
+              .read(readingActivityProvider(manga.id).notifier)
+              .recordChapterRead(
+                chapterNumber: chapter.chapterNumber,
+                targetEndChapterNumber: maxNum,
+              );
+        } catch (_) {
+          // Best-effort tracking; never crash reader or widget tests.
+        }
+      });
+      return null;
+    }, [chapter.id]);
+
     final localSync = ref.watch(
       localKoSyncProgressProvider(chapterId: chapter.id),
     );
