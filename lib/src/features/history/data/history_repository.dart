@@ -104,7 +104,7 @@ class HistoryRepository {
       if (!chapter.user.isRead && chapter.user.lastPageRead <= 0) continue;
       final clearedAt = hidden[chapter.mangaId];
       if (clearedAt != null) {
-        final readAtMs = int.tryParse('${chapter.user.lastReadAt ?? ''}') ?? 0;
+        final readAtMs = int.tryParse(chapter.user.lastReadAt) ?? 0;
         if (readAtMs <= clearedAt) continue;
       }
       // Newest first, so the first chapter of a series wins. Chapters marked

@@ -6,6 +6,7 @@ import '../../../constants/db_keys.dart';
 import '../../../global_providers/global_providers.dart';
 import '../../../utils/webui_meta/webui_meta_codec.dart';
 import '../../../utils/webui_meta/webui_meta_repository.dart';
+import '../../offline/data/offline_database.dart';
 import '../../offline/data/offline_download_providers.dart';
 import '../domain/reading_activity_model.dart';
 
@@ -76,6 +77,6 @@ final readingActivityRepositoryProvider = Provider<ReadingActivityRepository>(
   (ref) => ReadingActivityRepository(
     ref.watch(graphQlClientProvider),
     ref.watch(sharedPreferencesProvider),
-    readOfflineDb: () => ref.read(offlineDatabaseProvider),
+    readOfflineDb: () => ref.read(offlineReadDatabaseProvider),
   ),
 );

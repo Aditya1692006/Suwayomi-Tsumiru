@@ -57,7 +57,7 @@ class ReadingActivityController extends AsyncNotifier<ReadingActivityState> {
   @override
   Future<ReadingActivityState> build() async {
     final manga = await ref.watch(mangaWithIdProvider(mangaId: mangaId).future);
-    final metas = {
+    final metas = <String, String>{
       for (final m in manga?.meta ?? const []) m.key: m.value,
     };
     final repo = ref.read(readingActivityRepositoryProvider);
@@ -72,7 +72,9 @@ class ReadingActivityController extends AsyncNotifier<ReadingActivityState> {
 
   Future<Map<String, String>> _currentMetas() async {
     final manga = ref.read(mangaWithIdProvider(mangaId: mangaId)).value;
-    return {for (final m in manga?.meta ?? const []) m.key: m.value};
+    return <String, String>{
+      for (final m in manga?.meta ?? const []) m.key: m.value,
+    };
   }
 
   Future<void> _commit(ReadingActivityState next) async {
