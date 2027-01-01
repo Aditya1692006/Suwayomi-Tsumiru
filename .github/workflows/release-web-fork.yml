@@ -1,0 +1,63 @@
+name: Release Web (Fork)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-web-fork-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          channel: stable
+          cache: true
+          pub-cache: true
+
+      - name: Enable web support
+        run: flutter config --enable-web
+
+      - name: Get dependencies
+        run: flutter pub get
+
+      - name: Generate localization
+        run: flutter gen-l10n
+
+      - name: Run build_runner
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build web release
+        run: flutter build web --release
+
+      - name: Package web bundle
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cd build/web
+          zip -r "$GITHUB_WORKSPACE/dist/tsumiru-web.zip" .
+
+      - name: Publish or update web-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view web-latest >/dev/null 2>&1; then
+            gh release upload web-latest "$GITHUB_WORKSPACE/dist/tsumiru-web.zip" --clobber
+          else
+            gh release create web-latest "$GITHUB_WORKSPACE/dist/tsumiru-web.zip" \
+              --title "Suwayomi-Tsumiru Web (Latest)" \
+              --notes "Auto-built Tsumiru Web bundle from main." \
+              --target "${{ github.sha }}"
+          fi
