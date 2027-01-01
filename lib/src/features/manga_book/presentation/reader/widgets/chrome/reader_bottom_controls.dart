@@ -4,7 +4,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+import 'dart:async';
+
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +18,16 @@ import '../../../../../../routes/router_config.dart';
 import '../../../../../../utils/extensions/custom_extensions.dart';
 import '../../../../../../utils/motion/reduce_motion.dart';
 import '../../../../../../utils/theme/brand.dart';
+import '../../../../../../utils/webui_meta/webui_settings.dart';
+import '../../../../../offline/data/server_reachability.dart';
 import '../../../../../offline/presentation/offline_save_button.dart';
 import '../../../../../settings/presentation/reader/widgets/reader_paged_prefs/reader_paged_prefs.dart';
 import '../../../../../settings/presentation/reader/widgets/reader_webtoon_prefs/reader_webtoon_prefs.dart';
 import '../../../../domain/chapter/chapter_model.dart';
 import '../../../../domain/chapter_page/chapter_page_model.dart';
+import '../../../../domain/downloads/downloads_model.dart';
 import '../../../../widgets/download_status_icon.dart';
+import '../../../downloads/controller/downloads_controller.dart';
 import '../../../manga_details/controller/manga_details_controller.dart';
 import '../../../manga_details/controller/scanlator_dedup.dart';
 import '../../controller/reader_settings_model.dart';
@@ -36,6 +43,7 @@ class ReaderBottomControls extends ConsumerWidget {
     required this.chapter,
     required this.chapterPages,
     required this.readerScanlatorGroup,
+    this.isLocalSource = false,
     required this.currentIndex,
     required this.totalPageCount,
     required this.useBottomSeekBar,
@@ -52,6 +60,7 @@ class ReaderBottomControls extends ConsumerWidget {
   final ChapterDto chapter;
   final ChapterPagesDto chapterPages;
   final String readerScanlatorGroup;
+  final bool isLocalSource;
   final int currentIndex;
 
   /// For infinity-scroll mode; null means use [chapterPages.chapter.pageCount].
@@ -224,6 +233,7 @@ class ReaderBottomControls extends ConsumerWidget {
                             mangaId: chapter.mangaId,
                             currentChapterId: chapter.id,
                             readerScanlatorGroup: readerScanlatorGroup,
+                            isLocalSource: isLocalSource,
                             transVertical: scrollDirection == Axis.vertical,
                           ),
                         ),
@@ -314,6 +324,7 @@ Future<void> _showChapterPicker({
   required int mangaId,
   required int currentChapterId,
   required String readerScanlatorGroup,
+  required bool isLocalSource,
   required bool transVertical,
 }) {
   final readerContext = context;
@@ -353,19 +364,15 @@ Future<void> _showChapterPicker({
                 );
                 return chapters.showUiWhenData(
                   context,
-                  (items) => _ReaderChapterSheet(
+                  skipLoadingOnReload: true,
+                  (items) => ReaderChapterSheet(
                     chapters: items ?? const [],
                     currentChapterId: currentChapterId,
                     mangaId: mangaId,
+                    isLocalSource: isLocalSource,
                     readerContext: readerContext,
                     scrollController: scrollController,
                     transVertical: transVertical,
-                    refreshChapters: () async {
-                      final reload = ref.refresh(
-                        mangaChapterListProvider(mangaId: mangaId).future,
-                      );
-                      await reload;
-                    },
                   ),
                 );
               },
@@ -378,28 +385,80 @@ Future<void> _showChapterPicker({
   );
 }
 
-class _ReaderChapterSheet extends StatelessWidget {
-  const _ReaderChapterSheet({
+class ReaderChapterSheet extends HookConsumerWidget {
+  const ReaderChapterSheet({
+    super.key,
     required this.chapters,
     required this.currentChapterId,
     required this.mangaId,
+    this.isLocalSource = false,
     required this.readerContext,
     required this.scrollController,
     required this.transVertical,
-    required this.refreshChapters,
   });
 
   final List<ChapterDto> chapters;
   final int currentChapterId;
   final int mangaId;
+  final bool isLocalSource;
   final BuildContext readerContext;
   final ScrollController scrollController;
   final bool transVertical;
-  final Future<void> Function() refreshChapters;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = context.theme.colorScheme;
+    final dimColor = readDimColor(context);
+    final showChapterNumber =
+        ref.watch(mangaChapterDisplayModeProvider) ==
+        ChapterDisplay.chapterNumber;
+    final inFlightRefresh = useRef<Future<void>?>(null);
+
+    Future<void> refreshChapters() {
+      final active = inFlightRefresh.value;
+      if (active != null) return active;
+      final next = ref
+          .read(mangaChapterListProvider(mangaId: mangaId).notifier)
+          .refresh()
+          .whenComplete(() {
+            if (context.mounted) inFlightRefresh.value = null;
+          });
+      inFlightRefresh.value = next;
+      return next;
+    }
+
+    useEffect(() {
+      Future.microtask(() {
+        if (context.mounted) unawaited(refreshChapters());
+      });
+      return null;
+    }, [mangaId]);
+
+    // When Download Ahead is off, ReaderScreen does not listen to download
+    // updates; watch here while the sheet is open so completed downloads update.
+    final offline =
+        ref.watch(viewOfflineNowProvider) ||
+        ref.watch(serverUnreachableProvider);
+    final watchAheadActive = ref.watch(downloadAheadLimitProvider) != 0;
+    if (!offline && !watchAheadActive) {
+      ref.listen(downloadUpdatesProvider, (_, next) {
+        final value = next.value;
+        if (value == null) return;
+        final relevant =
+            value.omittedUpdates ||
+            value.updates.any(
+              (u) =>
+                  u.type == DownloadUpdateType.FINISHED &&
+                  u.download.manga.id == mangaId,
+            );
+        if (relevant) {
+          Future.microtask(() {
+            if (context.mounted) unawaited(refreshChapters());
+          });
+        }
+      });
+    }
+
     return Column(
       children: [
         Container(
@@ -432,6 +491,8 @@ class _ReaderChapterSheet extends StatelessWidget {
             itemBuilder: (context, index) {
               final chapter = chapters[index];
               final isCurrent = chapter.id == currentChapterId;
+              final isRead = chapter.user.isRead.ifNull();
+              final isBookmarked = chapter.user.isBookmarked.ifNull();
               final lastPageRead = chapter.user.lastPageRead
                   .getValueOnNullOrNegative();
               final scanlator = chapter.scanlator.isNotBlank
@@ -447,29 +508,50 @@ class _ReaderChapterSheet extends StatelessWidget {
                 minVerticalPadding: 0,
                 contentPadding: const EdgeInsets.only(left: 16, right: 8),
                 selected: isCurrent,
-                selectedTileColor: colorScheme.primaryContainer.withValues(
-                  alpha: 0.55,
-                ),
-                selectedColor: colorScheme.onPrimaryContainer,
+                selectedTileColor: colorScheme.primary.withValues(alpha: 0.12),
+                selectedColor: colorScheme.onSurface,
                 leading: Icon(
-                  chapter.user.isRead.ifNull()
-                      ? FluentIcons.checkmark_circle_24_regular
+                  isRead
+                      ? FluentIcons.checkmark_circle_24_filled
                       : FluentIcons.circle_24_regular,
                   size: 20,
+                  color: isRead ? dimColor : colorScheme.onSurfaceVariant,
                 ),
-                title: Text(
-                  chapter.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                title: Row(
+                  children: [
+                    if (isBookmarked) ...[
+                      Icon(
+                        FluentIcons.bookmark_24_filled,
+                        size: 18,
+                        color: isRead ? dimColor : colorScheme.primary,
+                      ),
+                      const Gap(4),
+                    ],
+                    Expanded(
+                      child: Text(
+                        showChapterNumber
+                            ? context.l10n.chapterNumber(
+                                chapter.formattedChapterNumber,
+                              )
+                            : chapter.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: isRead ? dimColor : null),
+                      ),
+                    ),
+                  ],
                 ),
                 subtitle: Text(
                   [
                     scanlator,
-                    if (lastPageRead > 0) context.l10n.page(lastPageRead + 1),
+                    if (!isRead && lastPageRead > 0)
+                      context.l10n.page(lastPageRead + 1),
                   ].join(' • '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: context.textTheme.bodySmall,
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: isRead ? dimColor : colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 trailing: IconButtonTheme(
                   data: IconButtonThemeData(
@@ -482,20 +564,18 @@ class _ReaderChapterSheet extends StatelessWidget {
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
-                  child: SizedBox(
-                    width: 80,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        OfflineSaveButton(chapterId: chapter.id),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      OfflineSaveButton(chapterId: chapter.id),
+                      if (!isLocalSource)
                         DownloadStatusIcon(
                           updateData: refreshChapters,
                           chapter: chapter,
                           mangaId: mangaId,
                           isDownloaded: chapter.user.isDownloaded.ifNull(),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
                 onTap: () {

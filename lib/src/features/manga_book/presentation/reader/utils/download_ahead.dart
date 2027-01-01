@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../../../utils/webui_meta/webui_settings.dart';
 import '../../../../offline/data/server_reachability.dart';
 import '../../../data/downloads/downloads_repository.dart';
 import '../../../domain/chapter/chapter_model.dart';
+import '../../../domain/downloads/downloads_model.dart';
 import '../../downloads/controller/downloads_controller.dart';
 import '../../manga_details/controller/manga_details_controller.dart';
 
@@ -104,8 +107,30 @@ Future<void> downloadAhead(
   }
 }
 
-void watchDownloadAhead(WidgetRef ref) {
-  if (ref.watch(downloadAheadLimitProvider) != 0) {
-    ref.watch(downloadsMapProvider);
+void watchDownloadAhead(WidgetRef ref, {int? mangaId}) {
+  if (ref.watch(downloadAheadLimitProvider) == 0) return;
+  ref.watch(downloadsMapProvider);
+  if (mangaId == null ||
+      ref.watch(viewOfflineNowProvider) ||
+      ref.watch(serverUnreachableProvider)) {
+    return;
   }
+  ref.listen(downloadUpdatesProvider, (_, next) {
+    final value = next.value;
+    if (value == null) return;
+    final relevantFinished =
+        value.omittedUpdates ||
+        value.updates.any(
+          (update) =>
+              update.type == DownloadUpdateType.FINISHED &&
+              update.download.manga.id == mangaId,
+        );
+    if (!relevantFinished) return;
+    Future.microtask(() {
+      if (!ref.context.mounted) return;
+      unawaited(
+        ref.read(mangaChapterListProvider(mangaId: mangaId).notifier).refresh(),
+      );
+    });
+  });
 }

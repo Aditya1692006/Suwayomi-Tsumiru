@@ -361,6 +361,7 @@ class ReaderChrome extends HookConsumerWidget {
                       readerScanlatorGroup: readerScanlatorGroup,
                       chapter: chapter,
                       chapterPages: chapterPages,
+                      isLocalSource: manga.isLocalSource,
                       currentIndex: currentIndex,
                       totalPageCount: totalPageCount,
                       useBottomSeekBar: useBottomSeekBar,

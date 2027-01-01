@@ -64,7 +64,7 @@ class ReaderScreen extends HookConsumerWidget {
   final bool openAtEnd;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    watchDownloadAhead(ref);
+    watchDownloadAhead(ref, mangaId: mangaId);
     final mangaProvider = mangaWithIdProvider(mangaId: mangaId);
     final chapterProviderWithIndex = chapterProvider(chapterId: chapterId);
     ref.watch(localKoSyncProgressProvider(chapterId: chapterId));
