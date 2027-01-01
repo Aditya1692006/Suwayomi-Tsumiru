@@ -7,7 +7,7 @@ import '../../../global_providers/global_providers.dart';
 import '../../../utils/webui_meta/webui_meta_codec.dart';
 import '../../../utils/webui_meta/webui_meta_repository.dart';
 import '../../offline/data/offline_database.dart';
-import '../../offline/data/offline_download_providers.dart';
+import '../../offline/data/offline_repository.dart';
 import '../domain/reading_activity_model.dart';
 
 const String kReadingActivityMetaKey = 'readingActivity';
