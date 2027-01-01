@@ -292,7 +292,10 @@ enum DBKeys {
   localServerChannel('stable'),
   localServerAuthType(AuthType.none),
   localServerAuthUsername(null),
-  localServerAuthCredentialsInvalidated(false);
+  localServerAuthCredentialsInvalidated(false),
+  readingActivityAutoCloseDays(7),
+  readingActivityUpdatePromptEnabled(true),
+  hiddenHistoryEntries(<String>[]);
 
   const DBKeys(this.initial);
 

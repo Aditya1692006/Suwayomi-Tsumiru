@@ -12,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../utils/extensions/custom_extensions.dart';
 import '../../../../../utils/misc/toast/toast.dart';
 import '../../../../../utils/motion/reduce_motion.dart';
+import '../../../../history/domain/history_item.dart';
+import '../../../../history/presentation/widgets/history_row_menu.dart';
 import '../../../../offline/data/offline_download_providers.dart';
 import '../../../../offline/data/offline_repository.dart';
 import '../../../../offline/data/offline_types.dart';
@@ -268,6 +270,20 @@ Future<void> showChapterContextMenu({
         ?browserItem,
         ?keepOfflineItem,
         if (!downloaded) downloadItem,
+        if (chapter is HistoryItemDto) ...[
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            onTap: () => showHistoryDeleteConfirmDialog(
+              context: context,
+              ref: ref,
+              item: chapter,
+            ),
+            child: ChapterMenuRow(
+              icon: FluentIcons.delete_24_regular,
+              label: context.l10n.delete,
+            ),
+          ),
+        ],
       ];
     }
 
