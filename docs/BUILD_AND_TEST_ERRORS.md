@@ -50,3 +50,12 @@ Tracking every failure encountered while building and testing the **Reading Acti
   `The path 'D:\a\Suwayomi-Tsumiru\Suwayomi-Tsumiru\dist\tsumiru-feat' either does not exist or is not a valid file system path.`
 - **Root Cause:** `release-fork.yml` names the archive `dist\${env:pkg_name}-${ref_name}-windows-x64.zip`. Because the branch name `feat/reading-activity` contained `/`, PowerShell treated `tsumiru-feat` as a non-existent directory. Also, `Attach to the draft release` only runs on `refs/tags/v*.*.*`.
 - **Fix:** Use a slash-free branch name (`reading-activity`) and/or tag a release matching `pubspec.yaml` (`v...`) on a draft GitHub Release so `Package Windows` zips cleanly and attaches the Windows bundle to the release.
+
+---
+
+## Error 6 — `reader_chapter_sheet_test.dart` l10n & enum persistence mismatches
+- **Where:** Run `53139867548` (`verify` → `flutter test`: 462 passed, 2 failed)
+- **Errors:**
+  1. `Page 5` not found: `app_en.arb` formats `page(number)` as `"Page: {number}"` (with colon).
+  2. `type 'String' is not a subtype of type 'int?' in type cast` in `MangaChapterDisplayMode.build`: `SharedPreferenceEnumClientMixin` stores enum `.index` (`int`), not `.name` (`String`).
+- **Fix:** Updated assertions to `'Page: 5'` / `'Page: 10'`, seeded `DBKeys.chapterDisplay.name` with `ChapterDisplay.chapterNumber.index`, and overrode `downloadAheadLimitProvider` to `0` in tests.

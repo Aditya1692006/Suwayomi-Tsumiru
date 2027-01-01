@@ -26,6 +26,7 @@ import 'package:tsumiru/src/features/offline/data/offline_repository.dart';
 import 'package:tsumiru/src/global_providers/global_providers.dart';
 import 'package:tsumiru/src/l10n/generated/app_localizations.dart';
 import 'package:tsumiru/src/utils/theme/brand.dart';
+import 'package:tsumiru/src/utils/webui_meta/webui_settings.dart';
 
 ChapterDto _chapter({
   required int id,
@@ -134,6 +135,7 @@ void main() {
               (ref) => updatesController.stream,
             ),
             downloadStatusProvider.overrideWith((ref) async => null),
+            downloadAheadLimitProvider.overrideWithValue(0),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -162,14 +164,14 @@ void main() {
       final readTitle = tester.widget<Text>(find.text('Prologue Read'));
       final context = tester.element(find.text('Prologue Read'));
       expect(readTitle.style?.color, readDimColor(context));
-      expect(find.textContaining('Page 10'), findsNothing);
+      expect(find.textContaining('Page: 10'), findsNothing);
 
-      // In-progress chapter keeps bright styling and shows Page 5.
+      // In-progress chapter keeps bright styling and shows Page: 5.
       final activeTitle = tester.widget<Text>(
         find.text('In Progress Downloaded'),
       );
       expect(activeTitle.style?.color, isNull);
-      expect(find.textContaining('Page 5'), findsOneWidget);
+      expect(find.textContaining('Page: 5'), findsOneWidget);
 
       // Bookmark & downloaded icons match entry row cleanly without overflow.
       expect(find.byIcon(FluentIcons.bookmark_24_filled), findsOneWidget);
@@ -183,7 +185,7 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      DBKeys.chapterDisplay.name: ChapterDisplay.chapterNumber.name,
+      DBKeys.chapterDisplay.name: ChapterDisplay.chapterNumber.index,
     });
     final prefs = await SharedPreferences.getInstance();
     final chaptersNotifier = _CountingChapters([
@@ -203,6 +205,7 @@ void main() {
           ).overrideWith(() => chaptersNotifier),
           downloadUpdatesProvider.overrideWith((ref) => const Stream.empty()),
           downloadStatusProvider.overrideWith((ref) async => null),
+          downloadAheadLimitProvider.overrideWithValue(0),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -251,6 +254,7 @@ void main() {
           ).overrideWith(() => chaptersNotifier),
           downloadUpdatesProvider.overrideWith((ref) => const Stream.empty()),
           downloadStatusProvider.overrideWith((ref) async => null),
+          downloadAheadLimitProvider.overrideWithValue(0),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
